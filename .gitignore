@@ -1,0 +1,28 @@
+# Bases de datos locales y registros
+*.db
+*.sqlite
+*.sqlite3
+*-journal
+*.db-journal
+
+# Entornos de Python
+.venv/
+venv/
+env/
+
+# Archivos temporales de Python
+__pycache__/
+*.py[cod]
+
+# Contraseñas y configuraciones privadas
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Archivos del sistema
+.DS_Store
+Thumbs.db
+
+# Archivos temporales y registros
+*.log
