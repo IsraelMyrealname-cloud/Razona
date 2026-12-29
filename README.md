@@ -57,4 +57,4 @@ Se necesita Python y pip.
 Clona el repositorio:
 
 ```bash
-git clone URL_DEL_REPOSITORIO
+git clone https://github.com/IsraelMyrealname-cloud/Razona.git
