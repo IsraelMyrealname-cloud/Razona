@@ -66,15 +66,19 @@ def verificar_diagnostico():
                     f"para '{respuesta}'."
                 )
 
-            if (
-                "opciones" in pregunta
-                and respuesta not in pregunta["opciones"]
-            ):
+            if "opciones" in pregunta:
 
-                errores.append(
-                    f"Pregunta {numero}: la respuesta "
-                    f"'{respuesta}' no está en las opciones."
-                )
+                opciones_normalizadas = [
+                    opcion.strip().lower()
+                    for opcion in pregunta["opciones"]
+                ]
+
+                if respuesta.strip().lower() not in opciones_normalizadas:
+
+                    errores.append(
+                        f"Pregunta {numero}: la respuesta "
+                        f"'{respuesta}' no está en las opciones."
+                    )
 
         if (
             "opciones" in pregunta
