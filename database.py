@@ -1,68 +1,164 @@
 import sqlite3
 import uuid
 
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-
 
 # Ubicación de la base de datos
 DB_PATH = Path(__file__).parent / "razona.db"
 
+@contextmanager
+def conectar_db():
 
-# Crear la tabla de respuestas
+    conexion = sqlite3.connect(
+        DB_PATH,
+        timeout=30
+    )
+
+    try:
+
+        conexion.execute("PRAGMA foreign_keys = ON")
+
+        yield conexion
+
+        conexion.commit()
+
+    except Exception:
+
+        conexion.rollback()
+        raise
+
+    finally:
+
+        conexion.close()
+
+
+
+
 def inicializar_db():
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
+        # Tabla de respuestas
         conexion.execute("""
             CREATE TABLE IF NOT EXISTS respuestas (
 
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
-
                 codigo_estudiante TEXT NOT NULL,
-
                 tipo TEXT NOT NULL,
-
                 referencia TEXT NOT NULL,
-
                 tema TEXT NOT NULL,
-
                 respuesta TEXT NOT NULL,
-
                 correcta INTEGER NOT NULL,
-
                 categoria TEXT,
-
                 fecha TEXT NOT NULL
 
             )
         """)
-    # Tabla de evaluaciones
-    conexion.execute("""
-        CREATE TABLE IF NOT EXISTS evaluaciones (
 
-            evaluacion_id TEXT PRIMARY KEY,
-            codigo_estudiante TEXT NOT NULL,
-            fecha_inicio TEXT NOT NULL
-
-        )
-    """)
-
-    # Comprobar si la tabla respuestas tiene evaluacion_id
-    columnas = {
-        fila[1]
-        for fila in conexion.execute(
-            "PRAGMA table_info(respuestas)"
-        ).fetchall()
-    }
-
-    if "evaluacion_id" not in columnas:
-
+        # Tabla de evaluaciones
         conexion.execute("""
-            ALTER TABLE respuestas
-            ADD COLUMN evaluacion_id TEXT
+            CREATE TABLE IF NOT EXISTS evaluaciones (
+
+                evaluacion_id TEXT PRIMARY KEY,
+                codigo_estudiante TEXT NOT NULL,
+                fecha_inicio TEXT NOT NULL,
+                grupo_id INTEGER
+
+            )
         """)
 
+        # Comprobar si respuestas tiene evaluacion_id
+        columnas = {
+            fila[1]
+            for fila in conexion.execute(
+                "PRAGMA table_info(respuestas)"
+            ).fetchall()
+        }
+
+        if "evaluacion_id" not in columnas:
+
+            conexion.execute("""
+                ALTER TABLE respuestas
+                ADD COLUMN evaluacion_id TEXT
+            """)
+
+        # Tabla de grupos
+        conexion.execute("""
+            CREATE TABLE IF NOT EXISTS grupos (
+
+                grupo_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                nombre TEXT NOT NULL UNIQUE,
+                fecha_creacion TEXT NOT NULL
+
+            )
+        """)
+
+        # Tabla de estudiantes
+        conexion.execute("""
+            CREATE TABLE IF NOT EXISTS estudiantes (
+
+                codigo_estudiante TEXT PRIMARY KEY,
+                grupo_id INTEGER,
+                fecha_registro TEXT NOT NULL,
+
+                FOREIGN KEY (grupo_id)
+                    REFERENCES grupos(grupo_id)
+
+            )
+        """)
+
+        # Comprobar si evaluaciones tiene grupo_id
+        columnas_evaluaciones = {
+            fila[1]
+            for fila in conexion.execute(
+                "PRAGMA table_info(evaluaciones)"
+            ).fetchall()
+        }
+
+        if "grupo_id" not in columnas_evaluaciones:
+
+            conexion.execute("""
+                ALTER TABLE evaluaciones
+                ADD COLUMN grupo_id INTEGER
+            """)
+
+        # Registrar estudiantes que ya tienen historial
+        conexion.execute("""
+            INSERT OR IGNORE INTO estudiantes (
+                codigo_estudiante,
+                grupo_id,
+                fecha_registro
+            )
+
+            SELECT
+                codigo_estudiante,
+                NULL,
+                MIN(fecha_registro)
+
+            FROM (
+
+                SELECT
+                    codigo_estudiante,
+                    fecha_inicio AS fecha_registro
+                FROM evaluaciones
+
+                UNION ALL
+
+                SELECT
+                    codigo_estudiante,
+                    fecha AS fecha_registro
+                FROM respuestas
+
+            ) AS registros
+
+            WHERE
+                codigo_estudiante IS NOT NULL
+                AND TRIM(codigo_estudiante) != ''
+
+            GROUP BY codigo_estudiante
+        """)
 
 # Guardar una respuesta
 def guardar_respuesta(
@@ -76,7 +172,7 @@ def guardar_respuesta(
     evaluacion_id
 ):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.execute("""
             INSERT INTO respuestas (
@@ -108,7 +204,7 @@ def guardar_respuesta(
 
 def obtener_respuestas(codigo_estudiante):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -135,7 +231,7 @@ def obtener_respuestas(codigo_estudiante):
 
 def obtener_estadisticas_docente():
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -157,7 +253,7 @@ def obtener_estadisticas_docente():
 
 def obtener_errores_frecuentes():
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         cursor = conexion.execute("""
             SELECT
@@ -185,7 +281,7 @@ def obtener_errores_frecuentes():
 
 def obtener_rendimiento_estudiantes():
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -213,20 +309,46 @@ def crear_evaluacion(codigo_estudiante):
 
     evaluacion_id = uuid.uuid4().hex
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
+        # Registrar al estudiante si todavía no existe
+        conexion.execute("""
+            INSERT OR IGNORE INTO estudiantes (
+                codigo_estudiante,
+                grupo_id,
+                fecha_registro
+            )
+
+            VALUES (?, NULL, ?)
+        """, (
+            codigo_estudiante,
+            datetime.now().isoformat(timespec="seconds")
+        ))
+
+        # Consultar su grupo actual
+        resultado = conexion.execute("""
+            SELECT grupo_id
+            FROM estudiantes
+            WHERE codigo_estudiante = ?
+        """, (codigo_estudiante,)).fetchone()
+
+        grupo_id = resultado[0] if resultado else None
+
+        # Crear evaluación conservando el grupo
         conexion.execute("""
             INSERT INTO evaluaciones (
                 evaluacion_id,
                 codigo_estudiante,
-                fecha_inicio
+                fecha_inicio,
+                grupo_id
             )
 
-            VALUES (?, ?, ?)
+            VALUES (?, ?, ?, ?)
         """, (
             evaluacion_id,
             codigo_estudiante,
-            datetime.now().isoformat(timespec="seconds")
+            datetime.now().isoformat(timespec="seconds"),
+            grupo_id
         ))
 
     return evaluacion_id
@@ -234,7 +356,7 @@ def crear_evaluacion(codigo_estudiante):
 
 def obtener_ultima_evaluacion(codigo_estudiante):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         cursor = conexion.execute("""
             SELECT evaluacion_id
@@ -255,7 +377,7 @@ def obtener_ultima_evaluacion(codigo_estudiante):
 
 def obtener_resumen_evaluaciones(codigo_estudiante):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -307,7 +429,7 @@ def obtener_resumen_evaluaciones(codigo_estudiante):
 
 def obtener_evolucion_temas(codigo_estudiante):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -364,7 +486,7 @@ def obtener_evolucion_temas(codigo_estudiante):
 
 def obtener_errores_recurrentes(codigo_estudiante):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -428,7 +550,7 @@ def obtener_ultima_respuesta(
     evaluacion_id
 ):
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -462,7 +584,7 @@ def obtener_ultima_respuesta(
 
 def obtener_estadisticas_recuperacion_docente():
 
-    with sqlite3.connect(DB_PATH) as conexion:
+    with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
@@ -560,3 +682,143 @@ def obtener_estadisticas_recuperacion_docente():
             )
 
         return resultados
+    # =====================================
+# GESTIÓN DE GRUPOS
+# =====================================
+
+def crear_grupo(nombre):
+
+    nombre = nombre.strip()
+
+    if not nombre:
+        return None
+
+    try:
+
+        with conectar_db() as conexion:
+
+            cursor = conexion.execute("""
+                INSERT INTO grupos (
+                    nombre,
+                    fecha_creacion
+                )
+
+                VALUES (?, ?)
+            """, (
+                nombre,
+                datetime.now().isoformat(timespec="seconds")
+            ))
+
+            return cursor.lastrowid
+
+    except sqlite3.IntegrityError:
+
+        # El nombre del grupo ya existe
+        return None
+
+
+def obtener_grupos():
+
+    with conectar_db() as conexion:
+
+        conexion.row_factory = sqlite3.Row
+
+        cursor = conexion.execute("""
+            SELECT
+                g.grupo_id,
+                g.nombre,
+                COUNT(e.codigo_estudiante) AS estudiantes
+
+            FROM grupos g
+
+            LEFT JOIN estudiantes e
+                ON g.grupo_id = e.grupo_id
+
+            GROUP BY
+                g.grupo_id,
+                g.nombre
+
+            ORDER BY g.nombre ASC
+        """)
+
+        return [
+            dict(fila)
+            for fila in cursor.fetchall()
+        ]
+
+
+def obtener_estudiantes():
+
+    with conectar_db() as conexion:
+
+        conexion.row_factory = sqlite3.Row
+
+        cursor = conexion.execute("""
+            SELECT
+                e.codigo_estudiante,
+                e.grupo_id,
+                g.nombre AS grupo
+
+            FROM estudiantes e
+
+            LEFT JOIN grupos g
+                ON e.grupo_id = g.grupo_id
+
+            ORDER BY e.codigo_estudiante ASC
+        """)
+
+        return [
+            dict(fila)
+            for fila in cursor.fetchall()
+        ]
+
+
+def asignar_estudiante_grupo(codigo_estudiante, grupo_id):
+
+    codigo_estudiante = codigo_estudiante.strip()
+
+    if not codigo_estudiante:
+        return False
+
+    with conectar_db() as conexion:
+
+        # Comprobar que el grupo exista
+        if grupo_id is not None:
+
+            grupo = conexion.execute("""
+                SELECT grupo_id
+                FROM grupos
+                WHERE grupo_id = ?
+            """, (grupo_id,)).fetchone()
+
+            if grupo is None:
+                return False
+
+        # Registrar al estudiante si todavía no existe
+        conexion.execute("""
+            INSERT OR IGNORE INTO estudiantes (
+                codigo_estudiante,
+                grupo_id,
+                fecha_registro
+            )
+
+            VALUES (?, ?, ?)
+        """, (
+            codigo_estudiante,
+            grupo_id,
+            datetime.now().isoformat(timespec="seconds")
+        ))
+
+        # Asignar o cambiar su grupo
+        conexion.execute("""
+            UPDATE estudiantes
+
+            SET grupo_id = ?
+
+            WHERE codigo_estudiante = ?
+        """, (
+            grupo_id,
+            codigo_estudiante
+        ))
+
+    return True

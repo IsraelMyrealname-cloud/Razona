@@ -15,9 +15,12 @@ from database import (
     obtener_evolucion_temas,
     obtener_errores_recurrentes,
     obtener_ultima_respuesta,
-    obtener_estadisticas_recuperacion_docente
+    obtener_estadisticas_recuperacion_docente,
+    crear_grupo,
+    obtener_grupos,
+    obtener_estudiantes,
+    asignar_estudiante_grupo
 )
-
 
 # Configuración de la aplicación
 st.set_page_config(
@@ -48,6 +51,201 @@ if vista == "Docente":
     st.caption("Análisis del aprendizaje matemático")
 
     st.divider()
+        # =====================================
+    # GESTIÓN DE GRUPOS
+    # =====================================
+
+    st.subheader("Gestión de grupos")
+
+    # CREAR GRUPO
+
+    with st.expander("Crear un nuevo grupo"):
+
+        with st.form("form_crear_grupo"):
+
+            nombre_nuevo_grupo = st.text_input(
+                "Nombre del grupo",
+                placeholder="Ej. Cuarto Bachillerato A"
+            )
+
+            crear_grupo_enviado = st.form_submit_button(
+                "Crear grupo",
+                use_container_width=True
+            )
+
+        if crear_grupo_enviado:
+
+            if not nombre_nuevo_grupo.strip():
+
+                st.warning("Escribe un nombre para el grupo.")
+
+            else:
+
+                nuevo_grupo_id = crear_grupo(
+                    nombre_nuevo_grupo
+                )
+
+                if nuevo_grupo_id is None:
+
+                    st.warning(
+                        "No se pudo crear el grupo. "
+                        "Comprueba que el nombre no exista."
+                    )
+
+                else:
+
+                    st.success("Grupo creado correctamente.")
+
+    # CONSULTAR GRUPOS
+
+    grupos = obtener_grupos()
+
+    st.write("**Grupos registrados**")
+
+    if grupos:
+
+        df_grupos = pd.DataFrame(grupos)
+
+        df_grupos = df_grupos.rename(
+            columns={
+                "nombre": "Grupo",
+                "estudiantes": "Cantidad de estudiantes"
+            }
+        )
+
+        st.dataframe(
+            df_grupos[
+                ["Grupo", "Cantidad de estudiantes"]
+            ],
+            use_container_width=True,
+            hide_index=True
+        )
+
+    else:
+
+        st.info(
+            "Todavía no hay grupos creados."
+        )
+
+    # ASIGNAR ESTUDIANTE
+
+    st.write("**Asignación de estudiantes**")
+
+    if grupos:
+
+        nombres_grupos = [
+            grupo["nombre"]
+            for grupo in grupos
+        ]
+
+        nombres_grupos.append("Sin grupo")
+
+        with st.form("form_asignar_estudiante"):
+
+            codigo_nuevo_estudiante = st.text_input(
+                "Código del estudiante",
+                placeholder="Ej. EST-001"
+            )
+
+            grupo_seleccionado = st.selectbox(
+                "Selecciona el grupo",
+                nombres_grupos
+            )
+
+            asignar_enviado = st.form_submit_button(
+                "Guardar asignación",
+                use_container_width=True
+            )
+
+        if asignar_enviado:
+
+            codigo_nuevo_estudiante = (
+                codigo_nuevo_estudiante.strip()
+            )
+
+            if not codigo_nuevo_estudiante:
+
+                st.warning(
+                    "Escribe el código del estudiante."
+                )
+
+            else:
+
+                grupo_por_nombre = {
+                    grupo["nombre"]: grupo["grupo_id"]
+                    for grupo in grupos
+                }
+
+                grupo_id_seleccionado = (
+                    grupo_por_nombre.get(
+                        grupo_seleccionado
+                    )
+                )
+
+                resultado_asignacion = (
+                    asignar_estudiante_grupo(
+                        codigo_nuevo_estudiante,
+                        grupo_id_seleccionado
+                    )
+                )
+
+                if resultado_asignacion:
+
+                    st.success(
+                        "Asignación guardada correctamente."
+                    )
+
+                else:
+
+                    st.error(
+                        "No se pudo guardar la asignación."
+                    )
+
+    else:
+
+        st.info(
+            "Primero debes crear un grupo para "
+            "poder asignar estudiantes."
+        )
+
+    # CONSULTAR ESTUDIANTES REGISTRADOS
+
+    estudiantes = obtener_estudiantes()
+
+    with st.expander("Consultar estudiantes registrados"):
+
+        if estudiantes:
+
+            df_estudiantes = pd.DataFrame(estudiantes)
+
+            df_estudiantes["grupo"] = (
+                df_estudiantes["grupo"].fillna("Sin grupo")
+            )
+
+            df_estudiantes = df_estudiantes.rename(
+                columns={
+                    "codigo_estudiante": "Código",
+                    "grupo": "Grupo"
+                }
+            )
+
+            st.dataframe(
+                df_estudiantes[["Código", "Grupo"]],
+                use_container_width=True,
+                hide_index=True
+            )
+
+        else:
+
+            st.info(
+                "Todavía no hay estudiantes registrados."
+            )
+
+    st.divider()
+
+
+
+
 
     # Obtener estadísticas generales
     estadisticas = obtener_estadisticas_docente()
