@@ -418,553 +418,366 @@ st.write(
     "matemáticos necesitas reforzar."
 )
 
+# Navegación del estudiante
 
-# Calcular progreso
-total_preguntas = len(PREGUNTAS)
-respondidas = len(st.session_state.resultados)
-
-progreso = respondidas / total_preguntas
-
-st.progress(progreso)
-
-st.caption(
-    f"Preguntas respondidas: {respondidas}/{total_preguntas}"
+tab_evaluacion, tab_progreso = st.tabs(
+    ["📝 Evaluación", "📈 Mi progreso"]
 )
 
-# Seleccionar pregunta
-pregunta = st.selectbox(
-    "Selecciona un ejercicio:",
-    PREGUNTAS,
-    format_func=lambda p: f"Pregunta {p['id']} - {p['tema']}"
-)
+with tab_evaluacion:
 
 
-# Mostrar ejercicio
-st.subheader(f"Pregunta {pregunta['id']}")
-st.write(pregunta["enunciado"])
-
-
-# Seleccionar respuesta
-respuesta = st.radio(
-    "Selecciona tu respuesta:",
-    pregunta["opciones"],
-    index=None,
-    key=f"respuesta_{pregunta['id']}"
-)
-
-
-# Comprobar respuesta
-# Comprobar y registrar respuesta
-if st.button("Comprobar respuesta", use_container_width=True):
-
-    if respuesta is None:
-        st.warning("Primero debes seleccionar una respuesta.")
-
-    elif pregunta["id"] not in st.session_state.resultados:
-
-        resultado = diagnosticar_respuesta(pregunta, respuesta)
-
-        resultado["respuesta"] = respuesta
-
-        st.session_state.resultados[pregunta["id"]] = resultado
-
-        # Guardar en SQLite
-        guardar_respuesta(
-            codigo_estudiante,
-            "diagnostico",
-            pregunta["id"],
-            pregunta["tema"],
-            respuesta,
-            resultado["correcta"],
-            resultado["categoria"],
-            st.session_state.evaluacion_id
-        )
-
-    else:
-        st.info("Esta pregunta ya fue registrada.")
-
-
-# Mostrar resultado guardado
-resultado_guardado = st.session_state.resultados.get(
-    pregunta["id"]
-)
-
-if resultado_guardado is not None:
-
-    if resultado_guardado["correcta"]:
-        st.success("¡Correcto! Has comprendido el procedimiento.")
-
-    else:
-        st.warning("Tu respuesta no es correcta.")
-
-        if resultado_guardado["categoria"] != "no_identificado":
-
-            categoria = resultado_guardado["categoria"].replace(
-                "_", " "
-            ).capitalize()
-
-            st.markdown(f"**Dificultad detectada:** {categoria}")
-
-        st.info(resultado_guardado["explicacion"])
-
-
-# RESUMEN DE RESULTADOS
-
-if st.session_state.resultados:
-
-    st.divider()
-    st.header("Resumen de aprendizaje")
-
+    # Calcular progreso
+    total_preguntas = len(PREGUNTAS)
     respondidas = len(st.session_state.resultados)
 
-    correctas = sum(
-        1 for resultado in st.session_state.resultados.values()
-        if resultado["correcta"]
+    progreso = respondidas / total_preguntas
+
+    st.progress(progreso)
+
+    st.caption(
+        f"Preguntas respondidas: {respondidas}/{total_preguntas}"
     )
 
-    incorrectas = respondidas - correctas
+    # Seleccionar pregunta
+    pregunta = st.selectbox(
+        "Selecciona un ejercicio:",
+        PREGUNTAS,
+        format_func=lambda p: f"Pregunta {p['id']} - {p['tema']}"
+    )
 
-    porcentaje = round((correctas / respondidas) * 100)
 
-    # Mostrar estadísticas
-    col1, col2, col3 = st.columns(3)
+    # Mostrar ejercicio
+    st.subheader(f"Pregunta {pregunta['id']}")
+    st.write(pregunta["enunciado"])
 
-    col1.metric("Respondidas", respondidas)
-    col2.metric("Correctas", correctas)
-    col3.metric("Incorrectas", incorrectas)
 
-    st.subheader("Precisión")
+    # Seleccionar respuesta
+    respuesta = st.radio(
+        "Selecciona tu respuesta:",
+        pregunta["opciones"],
+        index=None,
+        key=f"respuesta_{pregunta['id']}"
+    )
 
-    st.progress(porcentaje / 100)
 
-    st.write(f"Porcentaje de aciertos: {porcentaje}%")
+    # Comprobar respuesta
+    # Comprobar y registrar respuesta
+    if st.button("Comprobar respuesta", use_container_width=True):
 
-    # Identificar errores
-    errores = {}
+        if respuesta is None:
+            st.warning("Primero debes seleccionar una respuesta.")
 
-    for resultado in st.session_state.resultados.values():
+        elif pregunta["id"] not in st.session_state.resultados:
 
-        categoria = resultado["categoria"]
+            resultado = diagnosticar_respuesta(pregunta, respuesta)
 
-        if not resultado["correcta"] and categoria != "no_identificado":
+            resultado["respuesta"] = respuesta
 
-            errores[categoria] = errores.get(categoria, 0) + 1
+            st.session_state.resultados[pregunta["id"]] = resultado
 
-    st.subheader("Dificultades identificadas")
+            # Guardar en SQLite
+            guardar_respuesta(
+                codigo_estudiante,
+                "diagnostico",
+                pregunta["id"],
+                pregunta["tema"],
+                respuesta,
+                resultado["correcta"],
+                resultado["categoria"],
+                st.session_state.evaluacion_id
+            )
 
-    if errores:
+        else:
+            st.info("Esta pregunta ya fue registrada.")
 
-        for categoria, cantidad in errores.items():
 
-            nombre = categoria.replace("_", " ").capitalize()
+    # Mostrar resultado guardado
+    resultado_guardado = st.session_state.resultados.get(
+        pregunta["id"]
+    )
 
-            st.write(f"- {nombre}: {cantidad} error(es)")
+    if resultado_guardado is not None:
 
-    else:
-        st.success("No se han identificado dificultades.")
+        if resultado_guardado["correcta"]:
+            st.success("¡Correcto! Has comprendido el procedimiento.")
 
-    
-    # RECUPERACION PERSONALIZADA
+        else:
+            st.warning("Tu respuesta no es correcta.")
 
-    if errores:
+            if resultado_guardado["categoria"] != "no_identificado":
+
+                categoria = resultado_guardado["categoria"].replace(
+                    "_", " "
+                ).capitalize()
+
+                st.markdown(f"**Dificultad detectada:** {categoria}")
+
+            st.info(resultado_guardado["explicacion"])
+
+
+    # RESUMEN DE RESULTADOS
+
+    if st.session_state.resultados:
 
         st.divider()
-        st.header("Recuperación personalizada")
+        st.header("Resumen de aprendizaje")
 
-        st.write(
-            "Vamos a reforzar los conceptos "
-            "en los que encontraste dificultades."
+        respondidas = len(st.session_state.resultados)
+
+        correctas = sum(
+            1 for resultado in st.session_state.resultados.values()
+            if resultado["correcta"]
         )
 
-        for categoria in errores:
+        incorrectas = respondidas - correctas
 
-            ejercicio = RECUPERACION.get(categoria)
+        porcentaje = round((correctas / respondidas) * 100)
 
-            if ejercicio is None:
-                continue
+        # Mostrar estadísticas
+        col1, col2, col3 = st.columns(3)
 
-            nombre = categoria.replace("_", " ").capitalize()
+        col1.metric("Respondidas", respondidas)
+        col2.metric("Correctas", correctas)
+        col3.metric("Incorrectas", incorrectas)
 
-            st.subheader(nombre)
+        st.subheader("Precisión")
 
-            st.write(ejercicio["enunciado"])
+        st.progress(porcentaje / 100)
 
-            respuesta_rec = st.radio(
-                "Selecciona tu respuesta:",
-                ejercicio["opciones"],
-                index=None,
-                key=f"recuperacion_{categoria}"
+        st.write(f"Porcentaje de aciertos: {porcentaje}%")
+
+        # Identificar errores
+        errores = {}
+
+        for resultado in st.session_state.resultados.values():
+
+            categoria = resultado["categoria"]
+
+            if not resultado["correcta"] and categoria != "no_identificado":
+
+                errores[categoria] = errores.get(categoria, 0) + 1
+
+        st.subheader("Dificultades identificadas")
+
+        if errores:
+
+            for categoria, cantidad in errores.items():
+
+                nombre = categoria.replace("_", " ").capitalize()
+
+                st.write(f"- {nombre}: {cantidad} error(es)")
+
+        else:
+            st.success("No se han identificado dificultades.")
+
+        
+        # RECUPERACION PERSONALIZADA
+
+        if errores:
+
+            st.divider()
+            st.header("Recuperación personalizada")
+
+            st.write(
+                "Vamos a reforzar los conceptos "
+                "en los que encontraste dificultades."
             )
 
-            if st.button(
-                "Comprobar recuperación",
-                key=f"comprobar_{categoria}"
-            ):
+            for categoria in errores:
 
-                if respuesta_rec is None:
+                ejercicio = RECUPERACION.get(categoria)
 
-                    st.warning("Selecciona una respuesta.")
+                if ejercicio is None:
+                    continue
 
-                else:
+                nombre = categoria.replace("_", " ").capitalize()
 
-                    correcta = respuesta_rec == ejercicio["correcta"]
+                st.subheader(nombre)
 
-                    st.session_state.recuperacion_resultados[
-                        categoria
-                    ] = correcta
+                st.write(ejercicio["enunciado"])
 
-                    # Guardar en SQLite
-                    guardar_respuesta(
-                        codigo_estudiante,
-                        "recuperacion",
-                        categoria,
-                        categoria,
-                        respuesta_rec,
-                        correcta,
-                        categoria,
-                        st.session_state.evaluacion_id
-                    )
-
-            # Mostrar resultado de recuperación
-
-            resultado_rec = st.session_state.recuperacion_resultados.get(
-                categoria
-            )
-
-            if resultado_rec is True:
-
-                st.success(
-                    "¡Correcto! Resolviste el ejercicio de recuperación."
+                respuesta_rec = st.radio(
+                    "Selecciona tu respuesta:",
+                    ejercicio["opciones"],
+                    index=None,
+                    key=f"recuperacion_{categoria}"
                 )
 
-            elif resultado_rec is False:
+                if st.button(
+                    "Comprobar recuperación",
+                    key=f"comprobar_{categoria}"
+                ):
 
-                st.warning("Todavía necesitas reforzar este concepto.")
+                    if respuesta_rec is None:
 
-                st.info(ejercicio["explicacion"])
+                        st.warning("Selecciona una respuesta.")
 
+                    else:
 
+                        correcta = respuesta_rec == ejercicio["correcta"]
 
-# HISTORIAL DE RESPUESTAS
+                        st.session_state.recuperacion_resultados[
+                            categoria
+                        ] = correcta
 
-st.divider()
-st.header("Historial de aprendizaje")
+                        # Guardar en SQLite
+                        guardar_respuesta(
+                            codigo_estudiante,
+                            "recuperacion",
+                            categoria,
+                            categoria,
+                            respuesta_rec,
+                            correcta,
+                            categoria,
+                            st.session_state.evaluacion_id
+                        )
 
-with st.expander("Consultar mis respuestas"):
+                # Mostrar resultado de recuperación
 
+                resultado_rec = st.session_state.recuperacion_resultados.get(
+                    categoria
+                )
 
+                if resultado_rec is True:
 
-    registros = obtener_respuestas(codigo_estudiante)
+                    st.success(
+                        "¡Correcto! Resolviste el ejercicio de recuperación."
+                    )
 
-    if registros:
+                elif resultado_rec is False:
 
-        historial = []
+                    st.warning("Todavía necesitas reforzar este concepto.")
 
-        for registro in registros:
-
-            historial.append({
-
-                "Tipo": (
-                    "Diagnóstico"
-                    if registro["tipo"] == "diagnostico"
-                    else "Recuperación"
-                ),
-
-                "Ejercicio": registro["referencia"],
-
-                "Tema": registro["tema"],
-
-                "Respuesta": registro["respuesta"],
-
-                "Resultado": (
-                    "Correcta"
-                    if registro["correcta"]
-                    else "Incorrecta"
-                ),
-
-                "Dificultad": (
-                    registro["categoria"]
-                    if registro["categoria"]
-                    else "Ninguna"
-                ),
-
-                "Fecha": registro["fecha"]
-
-            })
-
-        st.dataframe(
-            historial,
-            use_container_width=True,
-            hide_index=True
-        )
-
-    else:
-
-        st.info("Todavía no hay respuestas registradas.")
+                    st.info(ejercicio["explicacion"])
 
 
-# Evolución del rendimiento entre evaluaciones
+with tab_progreso:
 
-st.subheader("Evolución del rendimiento")
 
-resumen_evaluaciones = obtener_resumen_evaluaciones(
-    codigo_estudiante
-)
+    # HISTORIAL DE RESPUESTAS
 
-if resumen_evaluaciones:
+    st.divider()
+    st.header("Historial de aprendizaje")
 
-    df_evaluaciones = pd.DataFrame(resumen_evaluaciones)
+    with st.expander("Consultar mis respuestas"):
 
-    # Excluir evaluaciones que todavía no tienen respuestas
-    df_evaluaciones = df_evaluaciones[
-        df_evaluaciones["preguntas_respondidas"] > 0
-    ].copy()
 
-    if not df_evaluaciones.empty:
 
-        # Identificar cada evaluación
-        df_evaluaciones["evaluacion"] = [
-            f"Evaluación {i + 1}"
-            for i in range(len(df_evaluaciones))
-        ]
+        registros = obtener_respuestas(codigo_estudiante)
 
-        # Mostrar gráfica cuando existan al menos dos evaluaciones
-        if len(df_evaluaciones) >= 2:
+        if registros:
 
-            st.write("Precisión en cada evaluación")
+            historial = []
 
-            grafica = df_evaluaciones.set_index("evaluacion")[
-                ["precision"]
-            ]
+            for registro in registros:
 
-            st.line_chart(grafica)
+                historial.append({
+
+                    "Tipo": (
+                        "Diagnóstico"
+                        if registro["tipo"] == "diagnostico"
+                        else "Recuperación"
+                    ),
+
+                    "Ejercicio": registro["referencia"],
+
+                    "Tema": registro["tema"],
+
+                    "Respuesta": registro["respuesta"],
+
+                    "Resultado": (
+                        "Correcta"
+                        if registro["correcta"]
+                        else "Incorrecta"
+                    ),
+
+                    "Dificultad": (
+                        registro["categoria"]
+                        if registro["categoria"]
+                        else "Ninguna"
+                    ),
+
+                    "Fecha": registro["fecha"]
+
+                })
+
+            st.dataframe(
+                historial,
+                use_container_width=True,
+                hide_index=True
+            )
 
         else:
 
-            st.info(
-                "Completa una segunda evaluación para poder "
-                "comparar tu rendimiento."
-            )
+            st.info("Todavía no hay respuestas registradas.")
 
-        # Preparar tabla comparativa
-        df_comparacion = df_evaluaciones[
-            [
-                "evaluacion",
-                "fecha_inicio",
-                "preguntas_respondidas",
-                "correctas",
-                "incorrectas",
-                "precision"
+
+    # Evolución del rendimiento entre evaluaciones
+
+    st.subheader("Evolución del rendimiento")
+
+    resumen_evaluaciones = obtener_resumen_evaluaciones(
+        codigo_estudiante
+    )
+
+    if resumen_evaluaciones:
+
+        df_evaluaciones = pd.DataFrame(resumen_evaluaciones)
+
+        # Excluir evaluaciones que todavía no tienen respuestas
+        df_evaluaciones = df_evaluaciones[
+            df_evaluaciones["preguntas_respondidas"] > 0
+        ].copy()
+
+        if not df_evaluaciones.empty:
+
+            # Identificar cada evaluación
+            df_evaluaciones["evaluacion"] = [
+                f"Evaluación {i + 1}"
+                for i in range(len(df_evaluaciones))
             ]
-        ].copy()
 
-        df_comparacion["precision"] = (
-            df_comparacion["precision"].map(
-                lambda x: f"{x:.1f}%"
-            )
-        )
+            # Mostrar gráfica cuando existan al menos dos evaluaciones
+            if len(df_evaluaciones) >= 2:
 
-        st.write("Resumen de evaluaciones")
+                st.write("Precisión en cada evaluación")
 
-        st.dataframe(
-            df_comparacion,
-            use_container_width=True,
-            hide_index=True
-        )
+                grafica = df_evaluaciones.set_index("evaluacion")[
+                    ["precision"]
+                ]
 
-    else:
+                st.line_chart(grafica)
 
-        st.info(
-            "Todavía no hay respuestas de diagnóstico "
-            "registradas en las evaluaciones."
-        )
+            else:
 
-else:
+                st.info(
+                    "Completa una segunda evaluación para poder "
+                    "comparar tu rendimiento."
+                )
 
-    st.info("Todavía no hay evaluaciones registradas.")
+            # Preparar tabla comparativa
+            df_comparacion = df_evaluaciones[
+                [
+                    "evaluacion",
+                    "fecha_inicio",
+                    "preguntas_respondidas",
+                    "correctas",
+                    "incorrectas",
+                    "precision"
+                ]
+            ].copy()
 
-# Evolución del rendimiento por tema
-
-st.subheader("Evolución por tema")
-
-resumen_temas = obtener_evolucion_temas(
-    codigo_estudiante
-)
-
-if resumen_temas:
-
-    df_temas = pd.DataFrame(resumen_temas)
-
-    # Asignar número a cada evaluación
-    orden_evaluaciones = (
-        df_temas[
-            ["evaluacion_id", "fecha_inicio"]
-        ]
-        .drop_duplicates()
-        .sort_values("fecha_inicio")
-        .reset_index(drop=True)
-    )
-
-    orden_evaluaciones["numero_evaluacion"] = range(
-        1, len(orden_evaluaciones) + 1
-    )
-
-    mapa_evaluaciones = dict(
-        zip(
-            orden_evaluaciones["evaluacion_id"],
-            orden_evaluaciones["numero_evaluacion"]
-        )
-    )
-
-    df_temas["numero_evaluacion"] = (
-        df_temas["evaluacion_id"].map(mapa_evaluaciones)
-    )
-
-    df_temas["evaluacion"] = (
-        df_temas["numero_evaluacion"].map(
-            lambda n: f"Evaluación {n}"
-        )
-    )
-
-    # Gráfica comparativa por tema
-    if df_temas["numero_evaluacion"].nunique() >= 2:
-
-        st.write("Precisión por tema en cada evaluación")
-
-        grafica_temas = df_temas.pivot(
-            index="numero_evaluacion",
-            columns="tema",
-            values="precision"
-        )
-
-        grafica_temas.index = [
-            f"Evaluación {n}"
-            for n in grafica_temas.index
-        ]
-
-        st.line_chart(grafica_temas)
-
-    else:
-
-        st.info(
-            "Completa otra evaluación para comparar "
-            "el rendimiento de cada tema."
-        )
-
-    # Tabla de resultados por tema
-    df_comparacion_temas = df_temas[
-        [
-            "evaluacion",
-            "tema",
-            "preguntas_respondidas",
-            "correctas",
-            "incorrectas",
-            "precision"
-        ]
-    ].copy()
-
-    df_comparacion_temas["precision"] = (
-        df_comparacion_temas["precision"].map(
-            lambda x: f"{x:.1f}%"
-        )
-    )
-
-    st.write("Resultados por tema")
-
-    st.dataframe(
-        df_comparacion_temas,
-        use_container_width=True,
-        hide_index=True
-    )
-        # Detección de dificultades persistentes
-
-    st.subheader("Dificultades persistentes")
-
-    if len(orden_evaluaciones) >= 2:
-
-        # Obtener las dos evaluaciones más recientes
-        ultimas_evaluaciones = (
-            orden_evaluaciones
-            .tail(2)["evaluacion_id"]
-            .tolist()
-        )
-
-        df_ultimas = df_temas[
-            df_temas["evaluacion_id"].isin(
-                ultimas_evaluaciones
-            )
-        ].copy()
-
-        dificultades = []
-
-        # Analizar cada tema
-        for tema in df_ultimas["tema"].dropna().unique():
-
-            datos_tema = df_ultimas[
-                df_ultimas["tema"] == tema
-            ].sort_values("numero_evaluacion")
-
-            # Verificar que exista información
-            # suficiente en ambas evaluaciones
-            if len(datos_tema) == 2:
-
-                respuestas_suficientes = (
-                    datos_tema["preguntas_respondidas"] >= 2
-                ).all()
-
-                precision_baja = (
-                    datos_tema["precision"] < 70
-                ).all()
-
-                if respuestas_suficientes and precision_baja:
-
-                    anterior = datos_tema.iloc[0]
-                    actual = datos_tema.iloc[1]
-
-                    dificultades.append({
-                        "tema": tema,
-                        "precision_anterior": anterior["precision"],
-                        "precision_actual": actual["precision"],
-                        "respuestas_anterior": anterior[
-                            "preguntas_respondidas"
-                        ],
-                        "respuestas_actual": actual[
-                            "preguntas_respondidas"
-                        ]
-                    })
-
-        if dificultades:
-
-            df_persistentes = pd.DataFrame(dificultades)
-
-            df_persistentes["precision_anterior"] = (
-                df_persistentes["precision_anterior"].map(
+            df_comparacion["precision"] = (
+                df_comparacion["precision"].map(
                     lambda x: f"{x:.1f}%"
                 )
             )
 
-            df_persistentes["precision_actual"] = (
-                df_persistentes["precision_actual"].map(
-                    lambda x: f"{x:.1f}%"
-                )
-            )
-
-            df_persistentes = df_persistentes.rename(
-                columns={
-                    "tema": "Tema",
-                    "precision_anterior": "Precisión anterior",
-                    "precision_actual": "Precisión actual",
-                    "respuestas_anterior": "Respuestas anteriores",
-                    "respuestas_actual": "Respuestas actuales"
-                }
-            )
-
-            st.write(
-                "Se identificaron temas que conviene reforzar:"
-            )
+            st.write("Resumen de evaluaciones")
 
             st.dataframe(
-                df_persistentes,
+                df_comparacion,
                 use_container_width=True,
                 hide_index=True
             )
@@ -972,212 +785,409 @@ if resumen_temas:
         else:
 
             st.info(
-                "No se detectaron dificultades persistentes "
-                "con los criterios actuales."
+                "Todavía no hay respuestas de diagnóstico "
+                "registradas en las evaluaciones."
             )
 
     else:
 
-        st.info(
-            "Se necesitan al menos dos evaluaciones "
-            "para detectar dificultades persistentes."
-        )
+        st.info("Todavía no hay evaluaciones registradas.")
 
-    st.caption(
-        "Criterio inicial: precisión inferior al 70% "
-        "en las dos evaluaciones más recientes, con al "
-        "menos dos respuestas por tema en cada evaluación."
-    )
-        # Plan de recuperación recomendado
+    # Evolución del rendimiento por tema
 
-    st.subheader("Plan de recuperación recomendado")
+    st.subheader("Evolución por tema")
 
-    registros_recurrentes = obtener_errores_recurrentes(
+    resumen_temas = obtener_evolucion_temas(
         codigo_estudiante
     )
 
-    # Agrupar categorías según las evaluaciones
-    evaluaciones_por_categoria = {}
+    if resumen_temas:
 
-    for registro in registros_recurrentes:
+        df_temas = pd.DataFrame(resumen_temas)
 
-        categoria = registro["categoria"]
-
-        if categoria in RECUPERACION:
-
-            if categoria not in evaluaciones_por_categoria:
-                evaluaciones_por_categoria[categoria] = set()
-
-            evaluaciones_por_categoria[categoria].add(
-                registro["evaluacion_id"]
-            )
-
-    # Identificar categorías presentes en ambas evaluaciones
-    categorias_recomendadas = [
-        categoria
-        for categoria, evaluaciones in evaluaciones_por_categoria.items()
-        if len(evaluaciones) == 2
-    ]
-
-    if categorias_recomendadas:
-
-        st.write(
-            "Estos son los conceptos cuyos errores se "
-            "repitieron en tus dos evaluaciones más recientes."
+        # Asignar número a cada evaluación
+        orden_evaluaciones = (
+            df_temas[
+                ["evaluacion_id", "fecha_inicio"]
+            ]
+            .drop_duplicates()
+            .sort_values("fecha_inicio")
+            .reset_index(drop=True)
         )
 
-        for categoria in categorias_recomendadas:
+        orden_evaluaciones["numero_evaluacion"] = range(
+            1, len(orden_evaluaciones) + 1
+        )
 
-            ejercicio = RECUPERACION[categoria]
-            ejercicio_comprobacion = COMPROBACION[categoria]
+        mapa_evaluaciones = dict(
+            zip(
+                orden_evaluaciones["evaluacion_id"],
+                orden_evaluaciones["numero_evaluacion"]
+            )
+        )
 
-            st.markdown("---")
+        df_temas["numero_evaluacion"] = (
+            df_temas["evaluacion_id"].map(mapa_evaluaciones)
+        )
 
-            st.markdown(
-                f"### {categoria.replace('_', ' ').title()}"
+        df_temas["evaluacion"] = (
+            df_temas["numero_evaluacion"].map(
+                lambda n: f"Evaluación {n}"
+            )
+        )
+
+        # Gráfica comparativa por tema
+        if df_temas["numero_evaluacion"].nunique() >= 2:
+
+            st.write("Precisión por tema en cada evaluación")
+
+            grafica_temas = df_temas.pivot(
+                index="numero_evaluacion",
+                columns="tema",
+                values="precision"
             )
 
-            clave = (
-                f"{st.session_state.evaluacion_id}_{categoria}"
+            grafica_temas.index = [
+                f"Evaluación {n}"
+                for n in grafica_temas.index
+            ]
+
+            st.line_chart(grafica_temas)
+
+        else:
+
+            st.info(
+                "Completa otra evaluación para comparar "
+                "el rendimiento de cada tema."
             )
 
-            # Recuperar el último intento de recuperación
-            ultimo_recuperacion = obtener_ultima_respuesta(
-                codigo_estudiante,
-                "recuperacion",
-                f"plan_{categoria}",
-                st.session_state.evaluacion_id
+        # Tabla de resultados por tema
+        df_comparacion_temas = df_temas[
+            [
+                "evaluacion",
+                "tema",
+                "preguntas_respondidas",
+                "correctas",
+                "incorrectas",
+                "precision"
+            ]
+        ].copy()
+
+        df_comparacion_temas["precision"] = (
+            df_comparacion_temas["precision"].map(
+                lambda x: f"{x:.1f}%"
+            )
+        )
+
+        st.write("Resultados por tema")
+
+        st.dataframe(
+            df_comparacion_temas,
+            use_container_width=True,
+            hide_index=True
+        )
+            # Detección de dificultades persistentes
+
+        st.subheader("Dificultades persistentes")
+
+        if len(orden_evaluaciones) >= 2:
+
+            # Obtener las dos evaluaciones más recientes
+            ultimas_evaluaciones = (
+                orden_evaluaciones
+                .tail(2)["evaluacion_id"]
+                .tolist()
             )
 
-            if (
-                ultimo_recuperacion is None
-                or not ultimo_recuperacion["correcta"]
-            ):
+            df_ultimas = df_temas[
+                df_temas["evaluacion_id"].isin(
+                    ultimas_evaluaciones
+                )
+            ].copy()
 
-                st.write("**Actividad de recuperación**")
+            dificultades = []
 
-                if (
-                    ultimo_recuperacion is not None
-                    and not ultimo_recuperacion["correcta"]
-                ):
+            # Analizar cada tema
+            for tema in df_ultimas["tema"].dropna().unique():
 
-                    st.warning(
-                        "La respuesta anterior no fue correcta. "
-                        "Revisa la explicación e inténtalo nuevamente."
+                datos_tema = df_ultimas[
+                    df_ultimas["tema"] == tema
+                ].sort_values("numero_evaluacion")
+
+                # Verificar que exista información
+                # suficiente en ambas evaluaciones
+                if len(datos_tema) == 2:
+
+                    respuestas_suficientes = (
+                        datos_tema["preguntas_respondidas"] >= 2
+                    ).all()
+
+                    precision_baja = (
+                        datos_tema["precision"] < 70
+                    ).all()
+
+                    if respuestas_suficientes and precision_baja:
+
+                        anterior = datos_tema.iloc[0]
+                        actual = datos_tema.iloc[1]
+
+                        dificultades.append({
+                            "tema": tema,
+                            "precision_anterior": anterior["precision"],
+                            "precision_actual": actual["precision"],
+                            "respuestas_anterior": anterior[
+                                "preguntas_respondidas"
+                            ],
+                            "respuestas_actual": actual[
+                                "preguntas_respondidas"
+                            ]
+                        })
+
+            if dificultades:
+
+                df_persistentes = pd.DataFrame(dificultades)
+
+                df_persistentes["precision_anterior"] = (
+                    df_persistentes["precision_anterior"].map(
+                        lambda x: f"{x:.1f}%"
                     )
-
-                    st.info(ejercicio["explicacion"])
-
-                respuesta = st.radio(
-                    ejercicio["enunciado"],
-                    ejercicio["opciones"],
-                    key=f"plan_recuperacion_{clave}"
                 )
 
-                if st.button(
-                    "Comprobar recuperación",
-                    key=f"plan_comprobar_recuperacion_{clave}"
-                ):
-
-                    guardar_respuesta(
-                        codigo_estudiante,
-                        "recuperacion",
-                        f"plan_{categoria}",
-                        categoria,
-                        respuesta,
-                        respuesta == ejercicio["correcta"],
-                        categoria,
-                        st.session_state.evaluacion_id
+                df_persistentes["precision_actual"] = (
+                    df_persistentes["precision_actual"].map(
+                        lambda x: f"{x:.1f}%"
                     )
+                )
 
-                    st.rerun()
+                df_persistentes = df_persistentes.rename(
+                    columns={
+                        "tema": "Tema",
+                        "precision_anterior": "Precisión anterior",
+                        "precision_actual": "Precisión actual",
+                        "respuestas_anterior": "Respuestas anteriores",
+                        "respuestas_actual": "Respuestas actuales"
+                    }
+                )
+
+                st.write(
+                    "Se identificaron temas que conviene reforzar:"
+                )
+
+                st.dataframe(
+                    df_persistentes,
+                    use_container_width=True,
+                    hide_index=True
+                )
 
             else:
 
-                st.success(
-                    "¡Actividad de recuperación completada correctamente!"
+                st.info(
+                    "No se detectaron dificultades persistentes "
+                    "con los criterios actuales."
                 )
 
-                st.info(ejercicio["explicacion"])
+        else:
 
-                st.write("**Comprobación de aprendizaje**")
+            st.info(
+                "Se necesitan al menos dos evaluaciones "
+                "para detectar dificultades persistentes."
+            )
 
-                # Recuperar el último intento de comprobación
-                ultimo_comprobacion = obtener_ultima_respuesta(
+        st.caption(
+            "Criterio inicial: precisión inferior al 70% "
+            "en las dos evaluaciones más recientes, con al "
+            "menos dos respuestas por tema en cada evaluación."
+        )
+            # Plan de recuperación recomendado
+
+        st.subheader("Plan de recuperación recomendado")
+
+        registros_recurrentes = obtener_errores_recurrentes(
+            codigo_estudiante
+        )
+
+        # Agrupar categorías según las evaluaciones
+        evaluaciones_por_categoria = {}
+
+        for registro in registros_recurrentes:
+
+            categoria = registro["categoria"]
+
+            if categoria in RECUPERACION:
+
+                if categoria not in evaluaciones_por_categoria:
+                    evaluaciones_por_categoria[categoria] = set()
+
+                evaluaciones_por_categoria[categoria].add(
+                    registro["evaluacion_id"]
+                )
+
+        # Identificar categorías presentes en ambas evaluaciones
+        categorias_recomendadas = [
+            categoria
+            for categoria, evaluaciones in evaluaciones_por_categoria.items()
+            if len(evaluaciones) == 2
+        ]
+
+        if categorias_recomendadas:
+
+            st.write(
+                "Estos son los conceptos cuyos errores se "
+                "repitieron en tus dos evaluaciones más recientes."
+            )
+
+            for categoria in categorias_recomendadas:
+
+                ejercicio = RECUPERACION[categoria]
+                ejercicio_comprobacion = COMPROBACION[categoria]
+
+                st.markdown("---")
+
+                st.markdown(
+                    f"### {categoria.replace('_', ' ').title()}"
+                )
+
+                clave = (
+                    f"{st.session_state.evaluacion_id}_{categoria}"
+                )
+
+                # Recuperar el último intento de recuperación
+                ultimo_recuperacion = obtener_ultima_respuesta(
                     codigo_estudiante,
-                    "comprobacion",
-                    f"comprobacion_{categoria}",
+                    "recuperacion",
+                    f"plan_{categoria}",
                     st.session_state.evaluacion_id
                 )
 
                 if (
-                    ultimo_comprobacion is not None
-                    and ultimo_comprobacion["correcta"]
+                    ultimo_recuperacion is None
+                    or not ultimo_recuperacion["correcta"]
                 ):
 
-                    st.success(
-                        "¡Correcto! Aplicaste el concepto "
-                        "en un ejercicio diferente."
-                    )
+                    st.write("**Actividad de recuperación**")
 
-                    st.info(
-                        ejercicio_comprobacion["explicacion"]
-                    )
-
-                else:
-
-                    if ultimo_comprobacion is not None:
+                    if (
+                        ultimo_recuperacion is not None
+                        and not ultimo_recuperacion["correcta"]
+                    ):
 
                         st.warning(
-                            "Todavía necesitas reforzar este concepto. "
+                            "La respuesta anterior no fue correcta. "
                             "Revisa la explicación e inténtalo nuevamente."
                         )
 
-                        st.info(
-                            ejercicio_comprobacion["explicacion"]
-                        )
+                        st.info(ejercicio["explicacion"])
 
-                    respuesta_comprobacion = st.radio(
-                        ejercicio_comprobacion["enunciado"],
-                        ejercicio_comprobacion["opciones"],
-                        key=f"plan_comprobacion_{clave}"
+                    respuesta = st.radio(
+                        ejercicio["enunciado"],
+                        ejercicio["opciones"],
+                        key=f"plan_recuperacion_{clave}"
                     )
 
                     if st.button(
-                        "Comprobar aprendizaje",
-                        key=f"plan_comprobar_aprendizaje_{clave}"
+                        "Comprobar recuperación",
+                        key=f"plan_comprobar_recuperacion_{clave}"
                     ):
 
                         guardar_respuesta(
                             codigo_estudiante,
-                            "comprobacion",
-                            f"comprobacion_{categoria}",
+                            "recuperacion",
+                            f"plan_{categoria}",
                             categoria,
-                            respuesta_comprobacion,
-                            (
-                                respuesta_comprobacion
-                                == ejercicio_comprobacion["correcta"]
-                            ),
+                            respuesta,
+                            respuesta == ejercicio["correcta"],
                             categoria,
                             st.session_state.evaluacion_id
                         )
 
                         st.rerun()
 
+                else:
+
+                    st.success(
+                        "¡Actividad de recuperación completada correctamente!"
+                    )
+
+                    st.info(ejercicio["explicacion"])
+
+                    st.write("**Comprobación de aprendizaje**")
+
+                    # Recuperar el último intento de comprobación
+                    ultimo_comprobacion = obtener_ultima_respuesta(
+                        codigo_estudiante,
+                        "comprobacion",
+                        f"comprobacion_{categoria}",
+                        st.session_state.evaluacion_id
+                    )
+
+                    if (
+                        ultimo_comprobacion is not None
+                        and ultimo_comprobacion["correcta"]
+                    ):
+
+                        st.success(
+                            "¡Correcto! Aplicaste el concepto "
+                            "en un ejercicio diferente."
+                        )
+
+                        st.info(
+                            ejercicio_comprobacion["explicacion"]
+                        )
+
+                    else:
+
+                        if ultimo_comprobacion is not None:
+
+                            st.warning(
+                                "Todavía necesitas reforzar este concepto. "
+                                "Revisa la explicación e inténtalo nuevamente."
+                            )
+
+                            st.info(
+                                ejercicio_comprobacion["explicacion"]
+                            )
+
+                        respuesta_comprobacion = st.radio(
+                            ejercicio_comprobacion["enunciado"],
+                            ejercicio_comprobacion["opciones"],
+                            key=f"plan_comprobacion_{clave}"
+                        )
+
+                        if st.button(
+                            "Comprobar aprendizaje",
+                            key=f"plan_comprobar_aprendizaje_{clave}"
+                        ):
+
+                            guardar_respuesta(
+                                codigo_estudiante,
+                                "comprobacion",
+                                f"comprobacion_{categoria}",
+                                categoria,
+                                respuesta_comprobacion,
+                                (
+                                    respuesta_comprobacion
+                                    == ejercicio_comprobacion["correcta"]
+                                ),
+                                categoria,
+                                st.session_state.evaluacion_id
+                            )
+
+                            st.rerun()
+
+        else:
+
+            st.info(
+                "Todavía no se han detectado categorías de error "
+                "repetidas en las dos evaluaciones más recientes."
+            )
+
+
+
+
+
     else:
 
         st.info(
-            "Todavía no se han detectado categorías de error "
-            "repetidas en las dos evaluaciones más recientes."
+            "Todavía no hay respuestas de diagnóstico "
+            "registradas para comparar por tema."
         )
-
-
-
-
-
-else:
-
-    st.info(
-        "Todavía no hay respuestas de diagnóstico "
-        "registradas para comparar por tema."
-    )
