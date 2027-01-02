@@ -243,13 +243,32 @@ if vista == "Docente":
 
     st.divider()
 
+    # FILTRAR ESTADÍSTICAS POR GRUPO
 
+    st.subheader("Estadísticas de aprendizaje")
 
+    opciones_grupo = [
+        {
+            "nombre": "Todos los grupos",
+            "grupo_id": None
+        }
+    ]
 
+    opciones_grupo.extend(grupos)
+
+    grupo_seleccionado = st.selectbox(
+        "Mostrar resultados de:",
+        opciones_grupo,
+        format_func=lambda grupo: grupo["nombre"],
+        key="filtro_estadisticas_grupo"
+    )
+
+    grupo_id_filtro = grupo_seleccionado["grupo_id"]
+
+    st.divider()
 
     # Obtener estadísticas generales
-    estadisticas = obtener_estadisticas_docente()
-
+    estadisticas = obtener_estadisticas_docente(grupo_id_filtro)
     col1, col2, col3, col4 = st.columns(4)
 
     col1.metric("Estudiantes", estadisticas["estudiantes"])
@@ -271,7 +290,7 @@ if vista == "Docente":
 
     st.subheader("Dificultades más frecuentes")
 
-    errores_docente = obtener_errores_frecuentes()
+    errores_docente = obtener_errores_frecuentes(grupo_id_filtro)
 
     if errores_docente:
 
@@ -319,7 +338,7 @@ if vista == "Docente":
     st.subheader("Resultados de recuperación y aprendizaje")
 
     estadisticas_recuperacion = (
-        obtener_estadisticas_recuperacion_docente()
+        obtener_estadisticas_recuperacion_docente(grupo_id_filtro)
     )
 
     if estadisticas_recuperacion:

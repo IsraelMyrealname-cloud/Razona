@@ -229,7 +229,7 @@ def obtener_respuestas(codigo_estudiante):
 
         return [dict(fila) for fila in cursor.fetchall()]
 
-def obtener_estadisticas_docente():
+def obtener_estadisticas_docente(grupo_id=None):
 
     with conectar_db() as conexion:
 
@@ -237,39 +237,47 @@ def obtener_estadisticas_docente():
 
         cursor = conexion.execute("""
             SELECT
-                COUNT(DISTINCT codigo_estudiante) AS estudiantes,
+                COUNT(DISTINCT r.codigo_estudiante) AS estudiantes,
                 COUNT(*) AS intentos,
-                COALESCE(SUM(correcta), 0) AS correctas,
-                COALESCE(SUM(correcta = 0), 0) AS incorrectas,
-                COALESCE(AVG(correcta), 0) AS precision
+                COALESCE(SUM(r.correcta), 0) AS correctas,
+                COALESCE(SUM(r.correcta = 0), 0) AS incorrectas,
+                COALESCE(AVG(r.correcta), 0) AS precision
 
-            FROM respuestas
+            FROM respuestas r
 
-            WHERE tipo = 'diagnostico'
-        """)
+            LEFT JOIN evaluaciones e
+                ON r.evaluacion_id = e.evaluacion_id
+
+            WHERE r.tipo = 'diagnostico'
+            AND (? IS NULL OR e.grupo_id = ?)
+        """, (grupo_id, grupo_id))
 
         return dict(cursor.fetchone())
 
 
-def obtener_errores_frecuentes():
+def obtener_errores_frecuentes(grupo_id=None):
 
     with conectar_db() as conexion:
 
         cursor = conexion.execute("""
             SELECT
-                categoria,
+                r.categoria,
                 COUNT(*) AS cantidad
 
-            FROM respuestas
+            FROM respuestas r
 
-            WHERE tipo = 'diagnostico'
-            AND correcta = 0
-            AND categoria IS NOT NULL
+            LEFT JOIN evaluaciones e
+                ON r.evaluacion_id = e.evaluacion_id
 
-            GROUP BY categoria
+            WHERE r.tipo = 'diagnostico'
+            AND r.correcta = 0
+            AND r.categoria IS NOT NULL
+            AND (? IS NULL OR e.grupo_id = ?)
+
+            GROUP BY r.categoria
 
             ORDER BY cantidad DESC
-        """)
+        """, (grupo_id, grupo_id))
 
         return [
             {
@@ -582,20 +590,34 @@ def obtener_ultima_respuesta(
         return dict(fila) if fila else None
 
 
-def obtener_estadisticas_recuperacion_docente():
+def obtener_estadisticas_recuperacion_docente(grupo_id=None):
 
     with conectar_db() as conexion:
 
         conexion.row_factory = sqlite3.Row
 
         cursor = conexion.execute("""
-            WITH categorias AS (
+            WITH respuestas_filtradas AS (
+
+                SELECT r.*
+
+                FROM respuestas r
+
+                LEFT JOIN evaluaciones e
+                    ON r.evaluacion_id = e.evaluacion_id
+
+                WHERE (? IS NULL OR e.grupo_id = ?)
+
+            ),
+
+            categorias AS (
 
                 SELECT DISTINCT categoria
-                FROM respuestas
-                WHERE
-                    tipo IN ('recuperacion', 'comprobacion')
-                    AND categoria IS NOT NULL
+
+                FROM respuestas_filtradas
+
+                WHERE tipo IN ('recuperacion', 'comprobacion')
+                AND categoria IS NOT NULL
 
             ),
 
@@ -603,25 +625,24 @@ def obtener_estadisticas_recuperacion_docente():
 
                 SELECT r.*
 
-                FROM respuestas r
+                FROM respuestas_filtradas r
 
-                WHERE
-                    r.tipo = 'comprobacion'
-                    AND r.evaluacion_id IS NOT NULL
+                WHERE r.tipo = 'comprobacion'
+                AND r.evaluacion_id IS NOT NULL
 
-                    AND r.id = (
+                AND r.id = (
 
-                        SELECT MIN(r2.id)
+                    SELECT MIN(r2.id)
 
-                        FROM respuestas r2
+                    FROM respuestas_filtradas r2
 
-                        WHERE
-                            r2.codigo_estudiante = r.codigo_estudiante
-                            AND r2.evaluacion_id = r.evaluacion_id
-                            AND r2.tipo = r.tipo
-                            AND r2.referencia = r.referencia
+                    WHERE
+                        r2.codigo_estudiante = r.codigo_estudiante
+                        AND r2.evaluacion_id = r.evaluacion_id
+                        AND r2.tipo = r.tipo
+                        AND r2.referencia = r.referencia
 
-                    )
+                )
 
             )
 
@@ -631,7 +652,9 @@ def obtener_estadisticas_recuperacion_docente():
 
                 (
                     SELECT COUNT(DISTINCT r.codigo_estudiante)
-                    FROM respuestas r
+
+                    FROM respuestas_filtradas r
+
                     WHERE
                         r.tipo = 'recuperacion'
                         AND r.categoria = c.categoria
@@ -640,7 +663,9 @@ def obtener_estadisticas_recuperacion_docente():
 
                 (
                     SELECT COUNT(r.id)
-                    FROM respuestas r
+
+                    FROM respuestas_filtradas r
+
                     WHERE
                         r.tipo = 'recuperacion'
                         AND r.categoria = c.categoria
@@ -649,14 +674,18 @@ def obtener_estadisticas_recuperacion_docente():
 
                 (
                     SELECT COUNT(pc.id)
+
                     FROM primeras_comprobaciones pc
+
                     WHERE pc.categoria = c.categoria
 
                 ) AS comprobaciones,
 
                 (
                     SELECT COALESCE(SUM(pc.correcta), 0)
+
                     FROM primeras_comprobaciones pc
+
                     WHERE pc.categoria = c.categoria
 
                 ) AS correctas_primer_intento
@@ -665,7 +694,7 @@ def obtener_estadisticas_recuperacion_docente():
 
             ORDER BY c.categoria ASC
 
-        """)
+        """, (grupo_id, grupo_id))
 
         resultados = [
             dict(fila)
@@ -682,7 +711,9 @@ def obtener_estadisticas_recuperacion_docente():
             )
 
         return resultados
-    # =====================================
+
+    
+# =====================================
 # GESTIÓN DE GRUPOS
 # =====================================
 
